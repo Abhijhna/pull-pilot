@@ -1,0 +1,6 @@
+[project]
+name = "pullpilot"
+version = "0.1.0"
+description = "Local Python workspace for PullPilot tooling."
+requires-python = ">=3.11"
+dependencies = []

@@ -1,0 +1,145 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String          @id @default(cuid())
+  name          String?
+  email         String?         @unique
+  emailVerified DateTime?
+  image         String?
+  githubId      String?
+  imageUrl      String?
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+  accounts      Account[]
+  sessions      Session[]
+  repositories  Repository[]
+  reviews       Review[]
+  settings      UserSettings?
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+  user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+model UserSettings {
+  id                   String   @id @default(cuid())
+  userId               String   @unique
+  githubTokenEncrypted String?  @db.Text
+  openRouterEncrypted  String?  @db.Text
+  openRouterModel      String   @default("openai/gpt-4o-mini")
+  openRouterBaseUrl    String   @default("https://openrouter.ai/api/v1")
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+  user                 User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Repository {
+  id            String        @id @default(cuid())
+  userId        String
+  githubRepoId  BigInt
+  name          String
+  fullName      String
+  private       Boolean
+  defaultBranch String
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+  user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  pullRequests  PullRequest[]
+
+  @@unique([userId, githubRepoId])
+}
+
+model PullRequest {
+  id             String     @id @default(cuid())
+  repositoryId   String
+  githubPrNumber Int
+  title          String
+  author         String
+  branchName     String
+  status         String
+  createdAt      DateTime
+  updatedAt      DateTime   @updatedAt
+  repository     Repository @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
+  reviews        Review[]
+
+  @@unique([repositoryId, githubPrNumber])
+}
+
+model Review {
+  id                  String           @id @default(cuid())
+  pullRequestId       String
+  userId              String
+  summary             String           @db.Text
+  riskLevel           String
+  qualityScore        Int
+  aiModel             String
+  status              String           @default("pending")
+  finalRecommendation String           @default("Needs minor changes")
+  errorMessage        String?          @db.Text
+  createdAt           DateTime         @default(now())
+  updatedAt           DateTime         @updatedAt
+  pullRequest         PullRequest      @relation(fields: [pullRequestId], references: [id], onDelete: Cascade)
+  user                User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  issues              ReviewIssue[]
+  testSuggestions     TestSuggestion[]
+}
+
+model ReviewIssue {
+  id         String @id @default(cuid())
+  reviewId   String
+  fileName   String
+  lineNumber Int?
+  issueType  String
+  severity   String
+  comment    String @db.Text
+  suggestion String @db.Text
+  review     Review @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+}
+
+model TestSuggestion {
+  id             String @id @default(cuid())
+  reviewId       String
+  title          String
+  scenario       String @db.Text
+  expectedResult String @db.Text
+  priority       String
+  testType       String
+  review         Review @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+}
